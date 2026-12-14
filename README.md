@@ -79,7 +79,7 @@ Navigate to http://localhost:3000/
 
 ## How It Works (Spring backend)
 
-1. Uploading or deleting an image saves to PostgreSQL, then publishes an `ImageEvent` to the Kafka topic `image-events`. The image id is the message key, so events for the same image stay in order.
+1. Uploading or deleting an image saves the change to PostgreSQL and, in the same transaction, writes an `ImageEvent` to the `outbox_event` table. `OutboxRelay` polls that table every 500 ms, publishes the events to the Kafka topic `image-events` in order, and deletes each row once Kafka acknowledges it. So an event is never lost when Kafka is down, and never sent for a change that was rolled back. Delivery is at least once, so consumers must handle repeats. The image id is the message key, so events for the same image stay in order.
 2. Two independent consumer groups read that topic:
    - the API's `imagehub-websocket` group pushes each event to browsers over WebSocket (`/ws`, topic `/topic/images`), and the search page refetches the image list;
    - the thumbnail service's `imagehub-thumbnailer` group makes a thumbnail (below).

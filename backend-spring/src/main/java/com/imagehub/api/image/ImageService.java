@@ -13,6 +13,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.imagehub.api.event.ImageEvent;
@@ -26,13 +28,16 @@ public class ImageService {
 
     private final ImageRepository repository;
     private final ImageEventPublisher events;
+    private final TransactionTemplate transaction;
     private final Path uploadDir;
 
     public ImageService(ImageRepository repository,
                         ImageEventPublisher events,
+                        TransactionTemplate transaction,
                         @Value("${imagehub.upload-dir}") String uploadDir) {
         this.repository = repository;
         this.events = events;
+        this.transaction = transaction;
         this.uploadDir = Path.of(uploadDir).toAbsolutePath();
     }
 
@@ -60,16 +65,18 @@ public class ImageService {
         Image created = new Image(name.replace(" ", "_"), "/uploads/" + fileName);
         created.setDimensions(width, height);
 
-        Image image;
+        // The row and its event commit together; OutboxRelay sends the event later.
+        // A template rather than @Transactional, so a failed commit is caught here too.
         try {
-            image = repository.save(created);
+            return transaction.execute(status -> {
+                Image image = repository.save(created);
+                events.publish(new ImageEvent(ImageEvent.Type.UPLOADED, image.getId(), image.getPath()));
+                return image;
+            });
         } catch (RuntimeException e) {
             deleteQuietly(target);
             throw e;
         }
-
-        events.publish(new ImageEvent(ImageEvent.Type.UPLOADED, image.getId(), image.getPath()));
-        return image;
     }
 
     /**
@@ -94,6 +101,7 @@ public class ImageService {
      * Re-publishes UPLOADED for every image that has no thumbnail, so the thumbnail service picks
      * them up like any new upload. Used to back-fill images that were uploaded before it existed.
      */
+    @Transactional
     public int requestMissingThumbnails() {
         List<Image> missing = repository.findByThumbPathIsNull();
         missing.forEach(image ->
@@ -102,22 +110,25 @@ public class ImageService {
     }
 
     public boolean delete(int id) {
-        Optional<Image> found = repository.findById(id);
-        if (found.isEmpty()) {
+        // The row and its event commit together; OutboxRelay sends the event later.
+        // The event carries the original's path so the thumbnail service can remove the thumbnail.
+        String path = transaction.execute(status -> repository.findById(id).map(image -> {
+            repository.delete(image);
+            events.publish(new ImageEvent(ImageEvent.Type.DELETED, id, image.getPath()));
+            return image.getPath();
+        }).orElse(null));
+        if (path == null) {
             return false;
         }
 
+        // The file goes only after the commit.
+        // If this fails, we create a file on disk wit no related row.
+        Path file = uploadDir.resolve(Path.of(path).getFileName());
         try {
-            // getFileName() drops any directory parts, so a bad path can't escape the uploads folder.
-            Files.deleteIfExists(uploadDir.resolve(Path.of(found.get().getPath()).getFileName()));
+            Files.deleteIfExists(file);
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            log.warn("Deleted image {} but could not remove {}", id, file, e);
         }
-
-        // The event carries the original's path so the thumbnail service can remove the thumbnail.
-        String path = found.get().getPath();
-        repository.delete(found.get());
-        events.publish(new ImageEvent(ImageEvent.Type.DELETED, id, path));
         return true;
     }
 
