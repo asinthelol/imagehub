@@ -1,15 +1,18 @@
 package com.imagehub.api.image;
 
 import java.io.IOException;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,7 +53,7 @@ import com.imagehub.api.event.ImageEventPublisher;
 class UploadValidationTest {
 
     private static final byte[] HTML = "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8);
-    private static final byte[] PNG = HexFormat.of().parseHex("89504e470d0a1a0a0000000d49484452");
+    private static final byte[] PNG = TestImages.image("png", 32, 16);
 
     @TempDir
     static Path temp;
@@ -82,23 +85,45 @@ class UploadValidationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "ffd8ffe000104a4649460001,         .jpg,  image/jpeg",
-            "89504e470d0a1a0a0000000d49484452, .png,  image/png",
-            "474946383761010001000000,         .gif,  image/gif",
-            "474946383961010001000000,         .gif,  image/gif",
-            "524946462400000057454250,         .webp, image/webp"})
-    void realImagesAreSavedAndServedAsTheirRealType(String hex, String extension, String contentType) throws Exception {
-        byte[] bytes = HexFormat.of().parseHex(hex);
+    @CsvSource({"jpg, image/jpeg", "png, image/png", "gif, image/gif", "webp, image/webp"})
+    void realImagesAreSavedAndServedAsTheirRealType(String format, String contentType) throws Exception {
+        byte[] bytes = TestImages.image(format, 32, 16);
 
-        upload("photo" + extension, bytes).andExpect(status().isOk());
+        upload("photo." + format, bytes)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.image.width").value(32))
+                .andExpect(jsonPath("$.image.height").value(16));
 
         String saved = onlySavedFile();
-        assertTrue(saved.endsWith(extension), saved);
+        assertTrue(saved.endsWith("." + format), saved);
         assertArrayEquals(bytes, Files.readAllBytes(uploads().resolve(saved)), "the file must be stored whole");
         mvc.perform(get("/uploads/" + saved))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(contentType));
+    }
+
+    @Test
+    void aSidewaysPhotoIsSavedWithoutMetadataAndMeasuredAsItIsShown() throws Exception {
+        byte[] exif = TestImages.exif(6, "SECRET camera", ByteOrder.BIG_ENDIAN);
+        byte[] photo = TestImages.insert(TestImages.image("jpg", 32, 16), 2,
+                TestImages.jpegSegment(0xE1, TestImages.join(TestImages.bytes("Exif\0\0"), exif)));
+
+        upload("photo.jpg", photo)
+                .andExpect(jsonPath("$.image.width").value(16))
+                .andExpect(jsonPath("$.image.height").value(32));
+
+        String saved = Files.readString(uploads().resolve(onlySavedFile()), StandardCharsets.ISO_8859_1);
+        assertFalse(saved.contains("SECRET"));
+    }
+
+    @Test
+    void aDamagedImageIsRejectedWithAnExplanation() throws Exception {
+        upload("photo.png", Arrays.copyOf(PNG, PNG.length / 2))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error").value("That image is damaged and can't be read."));
+
+        assertEquals(List.of(), savedFiles());
+        verify(repository, never()).save(any());
     }
 
     @ParameterizedTest
