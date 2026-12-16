@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -40,8 +41,11 @@ public class ImageService {
         this.uploadDir = Path.of(uploadDir).toAbsolutePath();
     }
 
-    public List<Image> findAll() {
-        return repository.findAll();
+    public ImagePage findPage(int before, String search, int size) {
+        // One extra row tells us whether there's another page.
+        List<Image> found = repository.findPage(before, search, Limit.of(size + 1));
+        boolean hasMore = found.size() > size;
+        return new ImagePage(hasMore ? found.subList(0, size) : found, repository.countMatches(search), hasMore);
     }
 
     public Optional<Image> find(int id) {
