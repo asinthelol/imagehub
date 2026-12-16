@@ -1,6 +1,7 @@
 package com.imagehub.api.image;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,10 +50,13 @@ public class ImageService {
         return repository.findById(id);
     }
 
+    /** @throws UnsupportedImageException if the file isn't an image we accept. */
     public Image upload(MultipartFile file, String name, Integer width, Integer height) {
         // A random file name means a URL is never reused.
         // (a switch between backends would put a new picture at an old URL)
-        String fileName = UUID.randomUUID() + extensionOf(file.getOriginalFilename());
+        // The extension decides the content type the file is served with, so it comes from what the
+        // file contains and never from the name it was sent with.
+        String fileName = UUID.randomUUID() + typeOf(file).extension();
         Path target = uploadDir.resolve(fileName);
 
         try {
@@ -139,12 +143,12 @@ public class ImageService {
         }
     }
 
-    private static String extensionOf(String originalName) {
-        if (originalName == null) {
-            return "";
+    private static ImageType typeOf(MultipartFile file) {
+        try (InputStream in = file.getInputStream()) {
+            return ImageType.detect(in.readNBytes(ImageType.HEADER_LENGTH))
+                    .orElseThrow(UnsupportedImageException::new);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        int dot = originalName.lastIndexOf('.');
-        // Letters and digits only, so the extension can't smuggle in path characters.
-        return dot < 0 ? "" : "." + originalName.substring(dot + 1).replaceAll("[^A-Za-z0-9]", "");
     }
 }
