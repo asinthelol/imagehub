@@ -18,7 +18,7 @@
     "@stomp/stompjs": "^7.3.0",
     "concurrently": "^9.1.2",
     "material-symbols": "^0.35.2",
-    "next": "^15.5.3",
+    "next": "^15.5.31",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -28,7 +28,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.1.6",
+    "eslint-config-next": "^15.5.31",
     "sass": "^1.83.4",
     "typescript": "^5"
   }
