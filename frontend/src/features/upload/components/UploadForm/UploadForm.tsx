@@ -7,7 +7,7 @@ import { uploadImage } from "../../api/uploadImage";
 import styles from "./upload-form.module.scss";
 
 const MAX_BYTES = 30 * 1024 * 1024; // matches the backends' 30 MB limit
-const ACCEPTED = "image/jpeg,image/png,image/gif,image/webp";
+const ACCEPTED = ["image/jpeg", "image/png", "image/gif", "image/webp"]; // the server checks the contents too
 
 // The progress ring is an SVG circle whose visible length is the share of the upload that's done.
 const RING_RADIUS = 46;
@@ -73,8 +73,8 @@ export default function UploadForm() {
 
   const choose = (candidate: File | undefined) => {
     if (!candidate || uploading) return;
-    if (!candidate.type.startsWith("image/")) {
-      toast("That file isn't an image.", "error");
+    if (!ACCEPTED.includes(candidate.type)) {
+      toast("Only JPG, PNG, GIF and WebP images can be uploaded.", "error");
       return;
     }
     if (candidate.size > MAX_BYTES) {
@@ -188,7 +188,7 @@ export default function UploadForm() {
           ref={fileInput}
           id="file"
           type="file"
-          accept={ACCEPTED}
+          accept={ACCEPTED.join(",")}
           hidden
           onChange={(e) => choose(e.target.files?.[0])}
         />
