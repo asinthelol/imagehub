@@ -27,8 +27,8 @@ import net.coobird.thumbnailator.Thumbnails;
 @Component
 public class ThumbnailGenerator {
 
-    // Refuse to decode anything bigger than this
-    private static final long MAX_PIXELS = 100_000_000L;
+    // Refuse to decode anything bigger than this. The API rejects such uploads too.
+    private static final long MAX_PIXELS = 50_000_000L;
 
     private final int maxWidth;
     private final float quality;
