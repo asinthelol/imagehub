@@ -38,6 +38,7 @@ export async function uploadImage({ file, name, onProgress }: UploadOptions): Pr
     form.append("file", file);
     form.append("imageName", name);
     form.append("imagePath", "/"); // required by the .NET backend, ignored by Spring
+    // Also only for the .NET backend; Spring measures the image itself.
     if (size) {
       form.append("width", String(size.width));
       form.append("height", String(size.height));
