@@ -18,6 +18,17 @@ async function measureImage(file: File): Promise<{ width: number; height: number
   }
 }
 
+// The server's own explanation ("Only JPG, PNG...") if it sent one.
+function failureMessage(xhr: XMLHttpRequest): string {
+  try {
+    const { error } = JSON.parse(xhr.responseText);
+    if (xhr.status < 500 && typeof error === "string" && error) return error;
+  } catch {
+    // not JSON
+  }
+  return `Upload failed (${xhr.status})`;
+}
+
 // XMLHttpRequest instead of fetch because fetch can't report upload progress.
 export async function uploadImage({ file, name, onProgress }: UploadOptions): Promise<void> {
   const size = await measureImage(file);
@@ -38,7 +49,7 @@ export async function uploadImage({ file, name, onProgress }: UploadOptions): Pr
       if (event.lengthComputable) onProgress?.(event.loaded / event.total);
     };
     xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`));
+      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(failureMessage(xhr)));
     xhr.onerror = () => reject(new Error("Could not reach the server"));
     xhr.send(form);
   });
