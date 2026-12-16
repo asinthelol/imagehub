@@ -29,9 +29,10 @@ public class ThumbnailEventConsumer {
         log.info("Consumed {}", event);
         images.attachThumbnail(event.imageId(), event.thumbPath())
                 .ifPresent(image -> websocket.convertAndSend(
-                        "/topic/images", new Refresh("THUMBNAIL_READY", image.getId())));
+                        "/topic/images", new Refresh("THUMBNAIL_READY", image.getId(), image.getThumbPath())));
     }
-    
-    record Refresh(String type, Integer imageId) {
+
+    // Carries the path so browsers don't need to ping API.
+    record Refresh(String type, Integer imageId, String thumbPath) {
     }
 }
