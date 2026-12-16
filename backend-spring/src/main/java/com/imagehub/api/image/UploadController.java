@@ -2,8 +2,10 @@ package com.imagehub.api.image;
 
 import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -13,6 +15,8 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/upload")
 public class UploadController {
+
+    private static final int MAX_NAME_LENGTH = 255; // the size of the database column
 
     private final ImageService images;
 
@@ -30,8 +34,17 @@ public class UploadController {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "No file uploaded or missing image name."));
         }
+        if (imageName.length() > MAX_NAME_LENGTH) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "The image name can be at most " + MAX_NAME_LENGTH + " characters."));
+        }
 
         Image image = images.upload(file, imageName, width, height);
         return ResponseEntity.ok(Map.of("message", "Image uploaded successfully", "image", image));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<?> unsupportedImage(UnsupportedImageException e) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(Map.of("error", e.getMessage()));
     }
 }
