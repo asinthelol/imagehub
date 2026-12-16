@@ -93,7 +93,7 @@ Navigate to http://localhost:3000/
 - Transient failures are retried three times. An image that can't be decoded, or a malformed message, goes to the `image-events.DLT` dead-letter topic without blocking the messages behind it.
 - Uploads are saved under random UUID names.
 - It shares a folder with the API.
-- WebP output uses the `webp-imageio` library, which bundles native code and hasn't been updated since 2020. It is tested here on Windows with Java 23; check it on your platform before relying on it elsewhere.
+- WebP output uses the `com.github.usefulness:webp-imageio` library, which bundles native code for Windows (x86), macOS (Intel and Apple Silicon) and Linux (x86 and ARM).
 - Changed the thumbnail size? Existing thumbnails are reused when they are newer than their original, so delete `uploads/thumbs/` and run the backfill again.
 
 ## How To Use
