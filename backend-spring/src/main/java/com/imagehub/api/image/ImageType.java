@@ -13,9 +13,6 @@ enum ImageType {
     GIF(".gif"),
     WEBP(".webp");
 
-    /** How many bytes {@link #detect} needs to see. */
-    static final int HEADER_LENGTH = 12;
-
     private final String extension;
 
     ImageType(String extension) {
@@ -26,32 +23,32 @@ enum ImageType {
         return extension;
     }
 
-    static Optional<ImageType> detect(byte[] header) {
-        if (matches(header, 0, 0xFF, 0xD8, 0xFF)) {
+    static Optional<ImageType> detect(byte[] file) {
+        if (matches(file, 0, 0xFF, 0xD8, 0xFF)) {
             return Optional.of(JPEG);
         }
-        if (matches(header, 0, 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n')) {
+        if (matches(file, 0, 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n')) {
             return Optional.of(PNG);
         }
-        if (matches(header, 0, 'G', 'I', 'F', '8', '7', 'a') || matches(header, 0, 'G', 'I', 'F', '8', '9', 'a')) {
+        if (matches(file, 0, 'G', 'I', 'F', '8', '7', 'a') || matches(file, 0, 'G', 'I', 'F', '8', '9', 'a')) {
             return Optional.of(GIF);
         }
-        if (matches(header, 0, 'G', 'I', 'F', '8', '9', 'a') || matches(header, 0, 'G', 'I', 'F', '8', '9', 'a')) {
+        if (matches(file, 0, 'G', 'I', 'F', '8', '9', 'a') || matches(file, 0, 'G', 'I', 'F', '8', '9', 'a')) {
             return Optional.of(GIF);
         }
         // Bytes 4-7 are the file's length. "RIFF" alone isn't enough b/c WAV and AVI files start with it too.
-        if (matches(header, 0, 'R', 'I', 'F', 'F') && matches(header, 8, 'W', 'E', 'B', 'P')) {
+        if (matches(file, 0, 'R', 'I', 'F', 'F') && matches(file, 8, 'W', 'E', 'B', 'P')) {
             return Optional.of(WEBP);
         }
         return Optional.empty();
     }
 
-    private static boolean matches(byte[] header, int offset, int... expected) {
-        if (header.length < offset + expected.length) {
+    private static boolean matches(byte[] file, int offset, int... expected) {
+        if (file.length < offset + expected.length) {
             return false;
         }
         for (int i = 0; i < expected.length; i++) {
-            if ((header[offset + i] & 0xFF) != expected[i]) {
+            if ((file[offset + i] & 0xFF) != expected[i]) {
                 return false;
             }
         }
