@@ -92,6 +92,7 @@ Navigate to http://localhost:3000/
 - Each service has its own copy of the event records
 - Transient failures are retried three times. An image that can't be decoded, or a malformed message, goes to the `image-events.DLT` dead-letter topic without blocking the messages behind it.
 - Uploads are saved under random UUID names. The API accepts JPG, PNG, GIF and WebP, decided by the file's contents.
+- Each upload is decoded to check it, and refused if it's damaged or over 50 megapixels. Hidden metadata such as location and camera details is removed without re-encoding the picture.
 - It shares a folder with the API.
 - WebP output uses the `com.github.usefulness:webp-imageio` library, which bundles native code for Windows (x86), macOS (Intel and Apple Silicon) and Linux (x86 and ARM).
 - Changed the thumbnail size? Existing thumbnails are reused when they are newer than their original, so delete `uploads/thumbs/` and run the backfill again.
