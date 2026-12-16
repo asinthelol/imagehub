@@ -24,12 +24,10 @@ public class UploadController {
         this.images = images;
     }
 
-    // The frontend also sends an "imagePath" form field; it's ignored because the server decides the path.
+    // The frontend also sends "imagePath", "width" and "height"; they're ignored because the server works those out.
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> postImage(@RequestParam(required = false) MultipartFile file,
-                                       @RequestParam(required = false) String imageName,
-                                       @RequestParam(required = false) Integer width,
-                                       @RequestParam(required = false) Integer height) {
+                                       @RequestParam(required = false) String imageName) {
         if (file == null || file.isEmpty() || imageName == null || imageName.isBlank()) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "No file uploaded or missing image name."));
@@ -39,12 +37,17 @@ public class UploadController {
                     .body(Map.of("error", "The image name can be at most " + MAX_NAME_LENGTH + " characters."));
         }
 
-        Image image = images.upload(file, imageName, width, height);
+        Image image = images.upload(file, imageName);
         return ResponseEntity.ok(Map.of("message", "Image uploaded successfully", "image", image));
     }
 
     @ExceptionHandler
     ResponseEntity<?> unsupportedImage(UnsupportedImageException e) {
         return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<?> invalidImage(InvalidImageException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(Map.of("error", e.getMessage()));
     }
 }
