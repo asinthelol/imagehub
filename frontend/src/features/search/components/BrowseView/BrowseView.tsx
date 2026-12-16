@@ -100,7 +100,7 @@ export default function BrowseView() {
             Can&rsquo;t reach the <em>server</em>.
           </>
         }
-        text="Make sure the backend is running on port 5000."
+        text="Make sure the backend is running on port 5001."
         action={
           <Button variant="solid" onClick={reload}>
             Try again
