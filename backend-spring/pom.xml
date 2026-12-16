@@ -50,6 +50,12 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-websocket</artifactId>
 		</dependency>
+		<!-- Lets ImageIO read WebP, to check uploads. Same library and version as the thumbnail service. -->
+		<dependency>
+			<groupId>com.github.usefulness</groupId>
+			<artifactId>webp-imageio</artifactId>
+			<version>0.11.0</version>
+		</dependency>
 
 		<dependency>
 			<groupId>org.postgresql</groupId>
