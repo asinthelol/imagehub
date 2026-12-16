@@ -1,11 +1,9 @@
 package com.imagehub.api.image;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,24 +48,38 @@ public class ImageService {
         return repository.findById(id);
     }
 
-    /** @throws UnsupportedImageException if the file isn't an image we accept. */
-    public Image upload(MultipartFile file, String name, Integer width, Integer height) {
+    /**
+     * Saves an image without its hidden metadata.
+     *
+     * @throws UnsupportedImageException if the file isn't an image we accept.
+     * @throws InvalidImageException if it is, but it's damaged or too large.
+     */
+    public Image upload(MultipartFile file, String name) {
+        byte[] original = bytesOf(file);
+        ImageType type = ImageType.detect(original).orElseThrow(UnsupportedImageException::new);
+        MetadataStripper.Stripped cleaned = MetadataStripper.strip(type, original);
+        ImageInspector.Size size = ImageInspector.inspect(type, cleaned.bytes());
+
         // A random file name means a URL is never reused.
         // (a switch between backends would put a new picture at an old URL)
         // The extension decides the content type the file is served with, so it comes from what the
         // file contains and never from the name it was sent with.
-        String fileName = UUID.randomUUID() + typeOf(file).extension();
+        String fileName = UUID.randomUUID() + type.extension();
         Path target = uploadDir.resolve(fileName);
 
         try {
             Files.createDirectories(uploadDir);
-            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            Files.write(target, cleaned.bytes());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
 
         Image created = new Image(name.replace(" ", "_"), "/uploads/" + fileName);
-        created.setDimensions(width, height);
+        if (cleaned.sideways()) {
+            created.setDimensions(size.height(), size.width());
+        } else {
+            created.setDimensions(size.width(), size.height());
+        }
 
         // The row and its event commit together; OutboxRelay sends the event later.
         // A template rather than @Transactional, so a failed commit is caught here too.
@@ -143,10 +155,9 @@ public class ImageService {
         }
     }
 
-    private static ImageType typeOf(MultipartFile file) {
-        try (InputStream in = file.getInputStream()) {
-            return ImageType.detect(in.readNBytes(ImageType.HEADER_LENGTH))
-                    .orElseThrow(UnsupportedImageException::new);
+    private static byte[] bytesOf(MultipartFile file) {
+        try {
+            return file.getBytes();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
