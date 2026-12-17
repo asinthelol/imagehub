@@ -85,6 +85,13 @@ Navigate to http://localhost:3000/
    - the thumbnail service's `imagehub-thumbnailer` group makes a thumbnail (below).
 3. When a thumbnail exists, the service publishes a `ThumbnailEvent` to `thumbnail-events`. The API consumes it, stores `thumbPath` on the image row, and pushes the path to browsers, so the tile quietly swaps from the original to its thumbnail.
 
+A message that either service can't process goes to a dead-letter topic (`image-events.DLT` or `thumbnail-events.DLT`) so it doesn't block the ones behind it. Both services read `image-events`, so a malformed message there is set aside once by each; the `kafka_dlt-original-consumer-group` header tells which one it came from. To look at them:
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+  --topic thumbnail-events.DLT --from-beginning --property print.headers=true
+```
+
 ### Image list
 
 `GET /api/images` returns the newest images first, with pagination: `{ images, total, hasMore }`.
@@ -100,8 +107,7 @@ The .NET backend ignores these and returns every image as an array, which the fr
 
 `thumbnail-service/` is a separate Spring Boot app with a Kafka consumer. It reads originals from the API's `uploads/` folder and writes `uploads/thumbs/<original file name>.webp`: at most 640 px wide. Width and quality are in its `application.properties`. A tile uses the thumbnail when there is one and the original until then. The .NET backend has no Kafka, so it has no thumbnails and always serves originals.
 
-- Each service has its own copy of the event records
-- Transient failures are retried three times. An image that can't be decoded, or a malformed message, goes to the `image-events.DLT` dead-letter topic without blocking the messages behind it.
+- Each service has its own copy of the event records.
 - Uploads are saved under random UUID names. The API accepts JPG, PNG, GIF and WebP, decided by the file's contents.
 - Each upload is decoded to check it, and refused if it's damaged or over 50 megapixels. Hidden metadata such as location and camera details is removed without re-encoding the picture.
 - It shares a folder with the API.
