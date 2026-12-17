@@ -49,7 +49,7 @@ import com.imagehub.api.event.ImageEventPublisher;
 
 /** Uploads over HTTP with real files. Only the database and the outbox are mocked. */
 @WebMvcTest(UploadController.class)
-@Import(ImageService.class)
+@Import({ImageService.class, AccessKeys.class})
 class UploadValidationTest {
 
     private static final byte[] HTML = "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8);
