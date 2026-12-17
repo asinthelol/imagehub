@@ -45,13 +45,34 @@ cd ../thumbnail-service
 ./mvnw spring-boot:run    # thumbnail service (no port; it only talks to Kafka)
 ```
 
-PostgreSQL is published on host port 5433 so it doesn't clash with a PostgreSQL installed locally on 5432. To change it, edit `docker-compose.yml` and the datasource URL in `application.properties`.
+PostgreSQL is published on host port 5433 so it doesn't clash with a PostgreSQL installed locally on 5432. To change it, edit `docker-compose.yml` and the datasource URL in `application.properties`. PostgreSQL and Kafka only accept connections from this machine.
 
 **Thumbnails for images you already have:** the thumbnail service only sees uploads made while it is running (and anything still in the Kafka topic). Ask it to catch up on everything else once:
 
 ```bash
-curl -X POST http://localhost:5000/api/admin/thumbnails/backfill
+curl -X POST -H "X-Admin-Key: $IMAGEHUB_ADMIN_KEY" http://localhost:5001/api/admin/thumbnails/backfill
 ```
+
+This needs the admin key (below).
+
+### Who can delete images
+
+Uploading returns a random key that can delete that image, and the browser stores it. The Delete button only appears on images uploaded from that browser. The database stores only a hash of each key. Clearing the browser's data loses them.
+
+The admin key can delete any image, including those uploaded before keys existed. Choose one before starting the API; without it, the admin features are off:
+
+```bash
+export IMAGEHUB_ADMIN_KEY=$(openssl rand -hex 32)
+npm run go
+```
+
+Then, in a terminal with the same key set:
+
+```bash
+curl -X DELETE -H "X-Admin-Key: $IMAGEHUB_ADMIN_KEY" http://localhost:5001/api/images/<id>
+```
+
+The .NET backend has no keys: anyone who can reach it can delete images.
 
 ### Option B: .NET
 
@@ -120,7 +141,7 @@ The .NET backend ignores these and returns every image as an array, which the fr
 2. Choose an image (or drop one on the form) and give it a title.
 3. Click "Upload". You are taken to Browse, where it appears.
 4. Click a picture to view it full size; use the arrow keys to move between images.
-5. Use the Download and Delete links under each picture. Delete asks for confirmation.
+5. Use the Download and Delete links under each picture.
 
 ## Features
 
