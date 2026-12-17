@@ -10,15 +10,27 @@
   display: flex;
   align-items: center;
   height: max(100dvh, 36rem);
-  background-color: #0a0a1f;
+  background-color: var(--bg);
+  color: var(--text);
 
-  // Over a photo everything is light, whatever the theme.
+  // The color the photo fades into behind the text (r g b), and how strongly at the top and bottom
+  // edges, where the header and credit sit.
+  --wash: 246 245 252;
+  --edge: 0.85;
+  --mid: 0.8; // halfway across the fade
+  --text-muted: #3d3a5c;
+}
+
+// Dark theme
+:global(:root[data-theme="dark"]) .hero {
+  --wash: 10 10 31;
+  --edge: 0.55;
+  --mid: 0.62;
   --text: #ffffff;
   --text-muted: rgb(255 255 255 / 0.82);
   --border: rgb(255 255 255 / 0.3);
   --solid-bg: #ffffff;
   --solid-fg: #0a0a1f;
-  color: #fff;
 }
 
 /*
@@ -83,9 +95,9 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, rgb(10 10 31 / 0.9) 0%, rgb(10 10 31 / 0.62) 30%, rgb(10 10 31 / 0.12) 58%, transparent 75%),
-    linear-gradient(to bottom, rgb(10 10 31 / 0.55) 0%, transparent 22%),
-    linear-gradient(to top, rgb(10 10 31 / 0.55) 0%, transparent 28%);
+    linear-gradient(90deg, rgb(var(--wash) / 0.9) 0%, rgb(var(--wash) / var(--mid)) 30%, rgb(var(--wash) / 0.12) 58%, transparent 75%),
+    linear-gradient(to bottom, rgb(var(--wash) / var(--edge)) 0%, transparent 22%),
+    linear-gradient(to top, rgb(var(--wash) / var(--edge)) 0%, transparent 28%);
 }
 
 .content {
@@ -134,8 +146,8 @@
   transition: color var(--duration) var(--ease), border-color var(--duration) var(--ease);
 
   &:hover {
-    color: #fff;
-    border-color: #fff;
+    color: var(--text);
+    border-color: var(--text);
   }
 }
 
@@ -178,8 +190,8 @@
 
   .scrim {
     background:
-      linear-gradient(to top, rgb(10 10 31 / 0.88) 0%, rgb(10 10 31 / 0.6) 30%, transparent 56%),
-      linear-gradient(to bottom, rgb(10 10 31 / 0.55) 0%, transparent 22%);
+      linear-gradient(to top, rgb(var(--wash) / 0.88) 0%, rgb(var(--wash) / var(--mid)) 30%, transparent 56%),
+      linear-gradient(to bottom, rgb(var(--wash) / var(--edge)) 0%, transparent 22%);
   }
 
   .content h1 {

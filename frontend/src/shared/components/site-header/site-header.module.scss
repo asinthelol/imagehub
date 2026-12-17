@@ -53,8 +53,18 @@
   -webkit-backdrop-filter: none;
   border-bottom: 0;
 
+  color: var(--text);
+}
+
+// Over the landing photo, see hero.module.scss.
+:global(:root[data-theme="light"]) .overlay {
+  --text-muted: #3d3a5c;
+}
+
+// Over the landing photo's dark wash, the dark theme's header is white.
+:global(:root[data-theme="dark"]) .overlay {
+  --text: #ffffff;
   --text-muted: rgb(255 255 255 / 0.8);
   --surface-2: rgb(255 255 255 / 0.16);
   --surface-hover: rgb(255 255 255 / 0.26);
-  color: var(--text);
 }
