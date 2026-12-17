@@ -28,15 +28,18 @@ public class ImageService {
 
     private final ImageRepository repository;
     private final ImageEventPublisher events;
+    private final AccessKeys keys;
     private final TransactionTemplate transaction;
     private final Path uploadDir;
 
     public ImageService(ImageRepository repository,
                         ImageEventPublisher events,
+                        AccessKeys keys,
                         TransactionTemplate transaction,
                         @Value("${imagehub.upload-dir}") String uploadDir) {
         this.repository = repository;
         this.events = events;
+        this.keys = keys;
         this.transaction = transaction;
         this.uploadDir = Path.of(uploadDir).toAbsolutePath();
     }
@@ -52,13 +55,16 @@ public class ImageService {
         return repository.findById(id);
     }
 
+    /** Returns the deletion key once; only its hash is stored in the database. */
+    public record Uploaded(Image image, String deleteKey) {}
+
     /**
      * Saves an image without its hidden metadata.
      *
      * @throws UnsupportedImageException if the file isn't an image we accept.
      * @throws InvalidImageException if it is, but it's damaged or too large.
      */
-    public Image upload(MultipartFile file, String name) {
+    public Uploaded upload(MultipartFile file, String name) {
         byte[] original = bytesOf(file);
         ImageType type = ImageType.detect(original).orElseThrow(UnsupportedImageException::new);
         MetadataStripper.Stripped cleaned = MetadataStripper.strip(type, original);
@@ -85,13 +91,16 @@ public class ImageService {
             created.setDimensions(size.width(), size.height());
         }
 
+        String deleteKey = keys.create();
+        created.setDeleteKeyHash(keys.hash(deleteKey));
+
         // The row and its event commit together; OutboxRelay sends the event later.
         // A template rather than @Transactional, so a failed commit is caught here too.
         try {
             return transaction.execute(status -> {
                 Image image = repository.save(created);
                 events.publish(new ImageEvent(ImageEvent.Type.UPLOADED, image.getId(), image.getPath()));
-                return image;
+                return new Uploaded(image, deleteKey);
             });
         } catch (RuntimeException e) {
             deleteQuietly(target);
@@ -129,10 +138,18 @@ public class ImageService {
         return missing.size();
     }
 
-    public boolean delete(int id) {
+    /**
+     * Returns false if there's no such image.
+     *
+     * @throws WrongKeyException if `deleteKey` isn't the image's and the caller isn't an admin.
+     */
+    public boolean delete(int id, String deleteKey, boolean admin) {
         // The row and its event commit together; OutboxRelay sends the event later.
         // The event carries the original's path so the thumbnail service can remove the thumbnail.
         String path = transaction.execute(status -> repository.findById(id).map(image -> {
+            if (!admin && !keys.matches(deleteKey, image.deleteKeyHash())) {
+                throw new WrongKeyException();
+            }
             repository.delete(image);
             events.publish(new ImageEvent(ImageEvent.Type.DELETED, id, image.getPath()));
             return image.getPath();
