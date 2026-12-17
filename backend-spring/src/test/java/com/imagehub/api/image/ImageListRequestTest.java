@@ -23,6 +23,7 @@ class ImageListRequestTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean ImageService images;
+    @MockitoBean AccessKeys keys;
 
     @BeforeEach
     void setUp() {
