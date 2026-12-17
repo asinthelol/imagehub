@@ -30,6 +30,7 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -43,7 +44,7 @@ import org.springframework.test.context.DynamicPropertySource;
         "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
         "imagehub.kafka.group=pipeline-test-thumbnailer"
 })
-@EmbeddedKafka(partitions = 1, topics = {"image-events", "thumbnail-events"})
+@EmbeddedKafka(partitions = 1, topics = "thumbnail-events") // image-events is left to the service
 class ThumbnailPipelineTest {
 
     static final Path UPLOADS = newTempDir();
@@ -56,7 +57,19 @@ class ThumbnailPipelineTest {
     @Autowired
     EmbeddedKafkaBroker broker;
 
+    @Autowired
+    KafkaListenerEndpointRegistry listeners;
+
     // ---- the tests ------------------------------------------------------------------------------
+
+    @Test
+    void startingBeforeTheApiStillReadsEveryPartition() throws Exception {
+        var listener = listeners.getListenerContainers().iterator().next();
+
+        waitUntil(() -> !listener.getAssignedPartitions().isEmpty());
+
+        assertEquals(3, listener.getAssignedPartitions().size());
+    }
 
     @Test
     void anUploadedImageGetsAThumbnailAndAReadyEvent() throws Exception {
@@ -110,7 +123,7 @@ class ThumbnailPipelineTest {
         String good = original("g-" + UUID.randomUUID() + ".png", 800, 800);
 
         send("14", uploaded(14, bad));
-        send("15", uploaded(15, good)); // behind the bad one, on the same partition
+        send("14", uploaded(15, good)); // the same key, so it's behind the bad one on the same partition
 
         ConsumerRecord<String, String> dead = awaitRecord("image-events.DLT", v -> v.contains(bad));
         assertNotNull(dead);
@@ -123,7 +136,7 @@ class ThumbnailPipelineTest {
         String good = original("m-" + UUID.randomUUID() + ".png", 800, 800);
 
         send("16", "{this is not json");
-        send("17", uploaded(17, good));
+        send("16", uploaded(17, good)); // the same key, so the same partition
 
         awaitRecord("image-events.DLT", v -> v.contains("this is not json"));
         awaitRecord("thumbnail-events", v -> v.contains("\"imageId\":17"));
