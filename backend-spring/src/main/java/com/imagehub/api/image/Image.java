@@ -23,6 +23,9 @@ public class Image {
     // Value is null until set by the thumbnail service
     private String thumbPath;
 
+    // Hash of the key used to delete this image. Null for older images.
+    private String deleteKeyHash;
+
     protected Image() {} // required by JPA
 
     public Image(String name, String path) {
@@ -38,6 +41,9 @@ public class Image {
     public Integer getHeight() { return height; }
     public String getThumbPath() { return thumbPath; }
     public void setThumbPath(String thumbPath) { this.thumbPath = thumbPath; }
+
+    String deleteKeyHash() { return deleteKeyHash; }
+    void setDeleteKeyHash(String hash) { this.deleteKeyHash = hash; }
 
     // Stores the size only if both values look sane; otherwise leaves them null.
     public void setDimensions(Integer width, Integer height) {
