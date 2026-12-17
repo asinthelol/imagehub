@@ -37,8 +37,11 @@ public class UploadController {
                     .body(Map.of("error", "The image name can be at most " + MAX_NAME_LENGTH + " characters."));
         }
 
-        Image image = images.upload(file, imageName);
-        return ResponseEntity.ok(Map.of("message", "Image uploaded successfully", "image", image));
+        ImageService.Uploaded uploaded = images.upload(file, imageName);
+        return ResponseEntity.ok(Map.of(
+                "message", "Image uploaded successfully",
+                "image", uploaded.image(),
+                "deleteKey", uploaded.deleteKey()));
     }
 
     @ExceptionHandler
