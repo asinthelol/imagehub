@@ -1,4 +1,5 @@
 import { API_URL } from "@/shared/config";
+import { saveDeleteKey } from "@/shared/deleteKeys";
 
 type UploadOptions = {
   file: File;
@@ -29,6 +30,16 @@ function failureMessage(xhr: XMLHttpRequest): string {
   return `Upload failed (${xhr.status})`;
 }
 
+// Remembers the key that lets this browser delete the image. The .NET backend doesn't send one.
+function rememberDeleteKey(xhr: XMLHttpRequest) {
+  try {
+    const { image, deleteKey } = JSON.parse(xhr.responseText);
+    if (image && deleteKey) saveDeleteKey(image.id, deleteKey);
+  } catch {
+    // not JSON
+  }
+}
+
 // XMLHttpRequest instead of fetch because fetch can't report upload progress.
 export async function uploadImage({ file, name, onProgress }: UploadOptions): Promise<void> {
   const size = await measureImage(file);
@@ -49,8 +60,11 @@ export async function uploadImage({ file, name, onProgress }: UploadOptions): Pr
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress?.(event.loaded / event.total);
     };
-    xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(failureMessage(xhr)));
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) return reject(new Error(failureMessage(xhr)));
+      rememberDeleteKey(xhr);
+      resolve();
+    };
     xhr.onerror = () => reject(new Error("Could not reach the server"));
     xhr.send(form);
   });
