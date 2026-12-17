@@ -25,10 +25,17 @@ import com.imagehub.thumbnails.thumbnail.CorruptImageException;
 @Configuration
 public class KafkaConfig {
 
+    private static final int PARTITIONS = 3;
+
+    @Bean
+    NewTopic imageEventsTopic(@Value("${imagehub.kafka.topic}") String topic) {
+        return TopicBuilder.name(topic).partitions(PARTITIONS).replicas(1).build();
+    }
+
     // Where messages we can't process end up
     @Bean
     NewTopic imageEventsDeadLetterTopic(@Value("${imagehub.kafka.topic}") String topic) {
-        return TopicBuilder.name(deadLetterTopic(topic)).partitions(3).replicas(1).build();
+        return TopicBuilder.name(deadLetterTopic(topic)).partitions(PARTITIONS).replicas(1).build();
     }
 
     static String deadLetterTopic(String topic) {
