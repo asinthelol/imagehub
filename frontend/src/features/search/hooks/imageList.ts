@@ -13,9 +13,9 @@ export function withNewest(list: ImageList, page: ImagePage): ImageList {
   const older = gap ? [] : list.images.filter((image) => image.id < oldest.id);
 
   return {
+    ...page,
     search: list.search,
     images: [...page.images, ...older],
-    total: page.total,
     hasMore: older.length > 0 ? list.hasMore : true,
   };
 }
