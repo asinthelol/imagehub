@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import Button from "@/shared/components/button/Button";
 import { useToast } from "@/shared/components/toast/Toast";
@@ -15,6 +15,11 @@ import styles from "./browse-view.module.scss";
 
 // Placeholder tiles for the loading state.
 const SKELETONS = [0.8, 1.25, 1, 0.7, 1.5, 0.9, 1.1, 0.8, 1.3, 0.75, 1, 1.4].map((aspect, id) => ({ id, aspect }));
+
+// Start loading the next page this far before the end of the grid is visible, or this many images
+// before the end in the lightbox.
+const LOAD_AHEAD = "1000px";
+const LOAD_AHEAD_IMAGES = 5;
 
 // Empty, no-matches and error screens share this layout.
 function State({ title, text, action }: { title: ReactNode; text: string; action: ReactNode }) {
@@ -39,17 +44,23 @@ export default function BrowseView() {
     window.history.replaceState(null, "", next ? `/search?q=${encodeURIComponent(next)}` : "/search");
   };
 
-  const query = q.trim().toLowerCase();
-  const { images, error, reload, remove } = useImages();
+  const query = q.trim();
+  const { list, error, moreFailed, reload, loadMore, remove } = useImages(query);
+  const images = list?.images ?? null;
+  const total = list?.total ?? 0;
+  const hasMore = list?.hasMore ?? false;
   const toast = useToast();
 
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  // The open image is tracked by id, because its position changes when images are added or removed.
+  const [openId, setOpenId] = useState<number | null>(null);
+  const position = images?.findIndex((image) => image.id === openId) ?? -1;
+  const openIndex = position === -1 ? null : position;
   const [pendingDelete, setPendingDelete] = useState<ImageItem | null>(null);
 
   // Tiles fade in one after another on the first load only. Afterwards they're remounted whenever the
   // number of columns changes (a resize).
   const loaded = images !== null;
-  const hasImages = loaded && images.length > 0;
+  const hasImages = total > 0;
   const [intro, setIntro] = useState(true);
   useEffect(() => {
     if (!loaded) return;
@@ -57,10 +68,24 @@ export default function BrowseView() {
     return () => clearTimeout(timer);
   }, [loaded]);
 
-  const visible = useMemo(
-    () => (images ?? []).filter((image) => displayName(image).toLowerCase().includes(query)),
-    [images, query],
-  );
+  // Load the next page when the end of the grid, or of the lightbox, gets close. Runs again after each
+  // page, in case the end is still close.
+  const endRef = useRef<HTMLDivElement>(null);
+  const autoLoad = hasMore && !moreFailed;
+  useEffect(() => {
+    const end = endRef.current;
+    if (!autoLoad || !end) return;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && loadMore(), {
+      rootMargin: LOAD_AHEAD,
+    });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [autoLoad, loadMore]);
+
+  const lightboxNearEnd = images !== null && openIndex !== null && openIndex >= images.length - LOAD_AHEAD_IMAGES;
+  useEffect(() => {
+    if (autoLoad && lightboxNearEnd) loadMore();
+  }, [autoLoad, lightboxNearEnd, loadMore]);
 
   const handleDownload = async (image: ImageItem) => {
     try {
@@ -73,19 +98,17 @@ export default function BrowseView() {
   const confirmDelete = async () => {
     const target = pendingDelete;
     setPendingDelete(null);
-    if (!target) return;
+    if (!target || !images) return;
+
+    // If the image is open in the lightbox, show the one after it next (or before it, at the end).
+    const index = images.findIndex((image) => image.id === target.id);
+    const neighbour = images[index + 1] ?? images[index - 1];
 
     try {
       await deleteImage(target.id);
       remove(target.id);
       toast(`Deleted “${displayName(target)}”.`, "success");
-
-      // Keep the lightbox on a valid image (or close it when nothing is left).
-      setOpenIndex((index) => {
-        if (index === null) return null;
-        const remaining = visible.length - 1;
-        return remaining === 0 ? null : Math.min(index, remaining - 1);
-      });
+      setOpenId((id) => (id === target.id ? (neighbour?.id ?? null) : id));
     } catch {
       toast("Couldn't delete that image.", "error");
     }
@@ -129,7 +152,7 @@ export default function BrowseView() {
         />
       </div>
     );
-  } else if (images.length === 0) {
+  } else if (total === 0 && !list?.search) {
     body = (
       <State
         title={
@@ -145,7 +168,7 @@ export default function BrowseView() {
         }
       />
     );
-  } else if (visible.length === 0) {
+  } else if (total === 0) {
     body = (
       <State
         title={
@@ -153,7 +176,7 @@ export default function BrowseView() {
             No <em>matches</em>.
           </>
         }
-        text={`Nothing found for “${q.trim()}”.`}
+        text={`Nothing found for “${list?.search}”.`}
         action={
           <Button variant="secondary" onClick={() => onSearchChange("")}>
             Clear search
@@ -163,22 +186,38 @@ export default function BrowseView() {
     );
   } else {
     body = (
-      <MasonryGrid
-        items={visible}
-        getKey={(image) => image.id}
-        getAspect={aspectRatio}
-        captionHeight={CAPTION_HEIGHT}
-        renderItem={(image, index) => (
-          <ImageCard
-            image={image}
-            index={index}
-            animate={intro}
-            onOpen={() => setOpenIndex(index)}
-            onDownload={() => handleDownload(image)}
-            onDelete={() => setPendingDelete(image)}
-          />
+      <>
+        <MasonryGrid
+          items={images}
+          getKey={(image) => image.id}
+          getAspect={aspectRatio}
+          captionHeight={CAPTION_HEIGHT}
+          renderItem={(image, index) => (
+            <ImageCard
+              image={image}
+              index={index}
+              animate={intro}
+              onOpen={() => setOpenId(image.id)}
+              onDownload={() => handleDownload(image)}
+              onDelete={() => setPendingDelete(image)}
+            />
+          )}
+        />
+        {hasMore && (
+          <div ref={endRef} className={styles.more}>
+            {moreFailed ? (
+              <>
+                <p role="alert">Couldn&rsquo;t load more images.</p>
+                <Button variant="secondary" onClick={loadMore}>
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <p>Loading more…</p>
+            )}
+          </div>
         )}
-      />
+      </>
     );
   }
 
@@ -189,7 +228,7 @@ export default function BrowseView() {
           <h1 className={styles.title}>
             {query ? (
               <>
-                Results for <em>“{q.trim()}”</em>
+                Results for <em>“{query}”</em>
               </>
             ) : (
               <>
@@ -198,7 +237,7 @@ export default function BrowseView() {
             )}
           </h1>
           <p className={`${styles.count} ${hasImages ? "" : styles.countHidden}`} aria-hidden={!hasImages}>
-            {visible.length} {visible.length === 1 ? "image" : "images"}
+            {total} {total === 1 ? "image" : "images"}
           </p>
         </div>
 
@@ -217,10 +256,12 @@ export default function BrowseView() {
       {body}
 
       <Lightbox
-        images={visible}
+        images={images ?? []}
+        total={total}
+        hasMore={hasMore}
         index={openIndex}
-        onIndexChange={setOpenIndex}
-        onClose={() => setOpenIndex(null)}
+        onIndexChange={(index) => setOpenId(images?.[index]?.id ?? null)}
+        onClose={() => setOpenId(null)}
         onDownload={handleDownload}
         onDelete={setPendingDelete}
       />
