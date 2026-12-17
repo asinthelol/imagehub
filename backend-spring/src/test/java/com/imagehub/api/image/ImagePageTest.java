@@ -93,7 +93,7 @@ class ImagePageTest {
     }
 
     private ImageService service() {
-        return new ImageService(repository, mock(ImageEventPublisher.class), null, "uploads");
+        return new ImageService(repository, mock(ImageEventPublisher.class), null, null, "uploads");
     }
 
     private static int last(ImagePage page) {
