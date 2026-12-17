@@ -12,7 +12,7 @@ type Props = {
   image: ImageItem;
   onOpen: () => void;
   onDownload: () => void;
-  onDelete: () => void;
+  onDelete?: () => void; // left out if this browser can't delete the image
   // Position in the grid, used to stagger the entrance.
   index?: number;
   // Fade the tile in on the first load. Tiles remount when the column count changes.
@@ -54,9 +54,11 @@ export default function ImageCard({ image, onOpen, onDownload, onDelete, index =
           <button type="button" onClick={onDownload} aria-label={`Download ${title}`}>
             Download
           </button>
-          <button type="button" onClick={onDelete} aria-label={`Delete ${title}`}>
-            Delete
-          </button>
+          {onDelete && (
+            <button type="button" onClick={onDelete} aria-label={`Delete ${title}`}>
+              Delete
+            </button>
+          )}
         </div>
       </div>
     </article>

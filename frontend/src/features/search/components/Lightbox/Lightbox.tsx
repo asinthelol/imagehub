@@ -13,13 +13,14 @@ type Props = {
   onIndexChange: (index: number) => void;
   onClose: () => void;
   onDownload: (image: ImageItem) => void;
+  canDelete: (image: ImageItem) => boolean;
   onDelete: (image: ImageItem) => void;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const SWIPE_DISTANCE = 60; // px
 
-export default function Lightbox({ images, total, hasMore, index, onIndexChange, onClose, onDownload, onDelete }: Props) {
+export default function Lightbox({ images, total, hasMore, index, onIndexChange, onClose, onDownload, canDelete, onDelete }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const originalRef = useRef<HTMLImageElement>(null);
   const swipeStart = useRef<number | null>(null);
@@ -144,9 +145,11 @@ export default function Lightbox({ images, total, hasMore, index, onIndexChange,
               <Button variant="solid" icon="download" onClick={() => onDownload(image)}>
                 Download
               </Button>
-              <Button variant="secondary" icon="delete" onClick={() => onDelete(image)}>
-                Delete
-              </Button>
+              {canDelete(image) && (
+                <Button variant="secondary" icon="delete" onClick={() => onDelete(image)}>
+                  Delete
+                </Button>
+              )}
             </div>
           </div>
         </div>

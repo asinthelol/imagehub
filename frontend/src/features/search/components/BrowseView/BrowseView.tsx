@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import Button from "@/shared/components/button/Button";
+import { useDeleteKeys } from "@/shared/deleteKeys";
 import { useToast } from "@/shared/components/toast/Toast";
 import { aspectRatio, displayName, type ImageItem } from "@/shared/types";
 import { useImages } from "../../hooks/useImages";
@@ -50,6 +51,10 @@ export default function BrowseView() {
   const total = list?.total ?? 0;
   const hasMore = list?.hasMore ?? false;
   const toast = useToast();
+
+  // Only images uploaded from this browser can be deleted from it.
+  const deleteKeys = useDeleteKeys();
+  const canDelete = (image: ImageItem) => !list?.needsDeleteKey || image.id in deleteKeys;
 
   // The open image is tracked by id, because its position changes when images are added or removed.
   const [openId, setOpenId] = useState<number | null>(null);
@@ -199,7 +204,7 @@ export default function BrowseView() {
               animate={intro}
               onOpen={() => setOpenId(image.id)}
               onDownload={() => handleDownload(image)}
-              onDelete={() => setPendingDelete(image)}
+              onDelete={canDelete(image) ? () => setPendingDelete(image) : undefined}
             />
           )}
         />
@@ -263,6 +268,7 @@ export default function BrowseView() {
         onIndexChange={(index) => setOpenId(images?.[index]?.id ?? null)}
         onClose={() => setOpenId(null)}
         onDownload={handleDownload}
+        canDelete={canDelete}
         onDelete={setPendingDelete}
       />
 
