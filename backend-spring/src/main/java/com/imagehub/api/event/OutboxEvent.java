@@ -36,6 +36,9 @@ public class OutboxEvent {
     @Column(nullable = false)
     private Instant createdAt;
 
+    // Prevent another API instance from sending this event until the claim expires.
+    private Instant claimedUntil;
+
     protected OutboxEvent() {} // required by JPA
 
     OutboxEvent(ImageEvent event) {
@@ -48,6 +51,16 @@ public class OutboxEvent {
     public Long getId() { return id; }
     public Instant getCreatedAt() { return createdAt; }
 
+    boolean isClaimed(Instant now) {
+        return claimedUntil != null && claimedUntil.isAfter(now);
+    }
+
+    // Mark the event as claimed until the given time.
+    void claim(Instant until) {
+        claimedUntil = until;
+    }
+
+    // Convert the stored event back into an event for publishing.
     public ImageEvent toEvent() {
         return new ImageEvent(type, imageId, path);
     }
