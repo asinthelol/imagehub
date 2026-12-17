@@ -81,9 +81,20 @@ Navigate to http://localhost:3000/
 
 1. Uploading or deleting an image saves the change to PostgreSQL and, in the same transaction, writes an `ImageEvent` to the `outbox_event` table. `OutboxRelay` polls that table every 500 ms, publishes the events to the Kafka topic `image-events` in order, and deletes each row once Kafka acknowledges it. So an event is never lost when Kafka is down, and never sent for a change that was rolled back. Delivery is at least once, so consumers must handle repeats. The image id is the message key, so events for the same image stay in order.
 2. Two independent consumer groups read that topic:
-   - the API's `imagehub-websocket` group pushes each event to browsers over WebSocket (`/ws`, topic `/topic/images`), and the search page refetches the image list;
+   - the API's `imagehub-websocket` group pushes each event to browsers over WebSocket (`/ws`, topic `/topic/images`), and the search page refreshes its newest images;
    - the thumbnail service's `imagehub-thumbnailer` group makes a thumbnail (below).
-3. When a thumbnail exists, the service publishes a `ThumbnailEvent` to `thumbnail-events`. The API consumes it, stores `thumbPath` on the image row, and pushes a refresh, so the tile quietly swaps from the original to its thumbnail.
+3. When a thumbnail exists, the service publishes a `ThumbnailEvent` to `thumbnail-events`. The API consumes it, stores `thumbPath` on the image row, and pushes the path to browsers, so the tile quietly swaps from the original to its thumbnail.
+
+### Image list
+
+`GET /api/images` returns the newest images first, with pagination: `{ images, total, hasMore }`.
+
+All parameters are optional:
+- `before`: Returns images with an id lower than the given id. Pass the last image's id to load the next page.
+- `search`: Filters images by name.
+- `size`: Number of images per page. Defaults to 40, with a maximum of 100.
+
+The .NET backend ignores these and returns every image as an array, which the frontend also accepts.
 
 ### Thumbnail service
 
