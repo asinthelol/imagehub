@@ -35,9 +35,6 @@ namespace ImageHubAPI.Controllers
                 return BadRequest(new { error = "No file uploaded or missing image name." });
             }
 
-            var sanitizedFileName = imageName.Replace(" ", "_");
-
-        
             // Only keep the size if both values look sane; otherwise leave them null.
             var hasSize = width is > 0 and <= 100_000 && height is > 0 and <= 100_000;
 
@@ -57,7 +54,7 @@ namespace ImageHubAPI.Controllers
 
             var image = new Image
             {
-                Name = sanitizedFileName,
+                Name = imageName,
                 Path = $"/uploads/{fileName}",
                 Width = hasSize ? width : null,
                 Height = hasSize ? height : null

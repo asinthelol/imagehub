@@ -8,9 +8,9 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ImageRepository extends JpaRepository<Image, Integer> {
 
-    // Names are stored with underscores but shown, and searched, with spaces.
-    // locate() rather than LIKE, so a search for % or _ is taken literally. An empty search matches all.
-    String MATCHES = "locate(lower(:search), lower(replace(i.name, '_', ' '))) > 0";
+    // Case is ignored. locate() rather than LIKE, so a search for % or _ is taken literally.
+    // An empty search matches all.
+    String MATCHES = "locate(lower(:search), lower(i.name)) > 0";
 
     // Fetches the next page of older images. Using the id index avoids the
     // performance cost of OFFSET, even when navigating to later pages.

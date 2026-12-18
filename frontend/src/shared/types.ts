@@ -9,8 +9,8 @@ export type ImageItem = {
   thumbPath?: string | null;
 };
 
-// The backend stores names with underscores
-export const displayName = (image: ImageItem) => image.name.replaceAll("_", " ");
+// Titles are stored as typed.
+export const displayName = (image: ImageItem) => image.name;
 
 const FALLBACK_ASPECT = 4 / 5;
 

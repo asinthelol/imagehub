@@ -84,7 +84,7 @@ public class ImageService {
             throw new UncheckedIOException(e);
         }
 
-        Image created = new Image(name.replace(" ", "_"), "/uploads/" + fileName);
+        Image created = new Image(name, "/uploads/" + fileName);
         if (cleaned.sideways()) {
             created.setDimensions(size.height(), size.width());
         } else {
