@@ -30,8 +30,7 @@ import com.zaxxer.hikari.HikariDataSource;
  */
 @DataJpaTest(properties = {
         "spring.datasource.hikari.data-source-properties.currentSchema=outbox_test",
-        "spring.datasource.hikari.connection-init-sql=CREATE SCHEMA IF NOT EXISTS outbox_test",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
+        "spring.datasource.hikari.connection-init-sql=CREATE SCHEMA IF NOT EXISTS outbox_test"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED) // the relay manages its own transactions
