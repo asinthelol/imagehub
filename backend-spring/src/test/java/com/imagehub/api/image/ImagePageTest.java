@@ -71,12 +71,15 @@ class ImagePageTest {
     }
 
     @Test
-    void searchMatchesTheNameAsItIsShown() {
-        int id = save(word + "_Blue_100%_Sky");
+    void searchIgnoresCaseAndTakesEveryCharacterLiterally() {
+        int id = save(word + " Blue 100% Sky");
+        int underscored = save(word + " my_file");
 
         assertEquals(List.of(id), ids(search(word + " blue")));
         assertEquals(List.of(id), ids(search(word + " BLUE 100%")));
         assertEquals(List.of(), ids(search(word + "%sky")), "% is not a wildcard");
+        assertEquals(List.of(underscored), ids(search("my_file")));
+        assertEquals(List.of(), ids(search(word + " my file")), "an underscore is not a space");
         assertEquals(0, search(word + " red").total());
     }
 
